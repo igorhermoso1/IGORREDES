@@ -297,6 +297,9 @@
                         <div class="sim-toolbar-group">
                             <button class="sim-toolbar-btn" onclick="openPingModal()">📡 Ping</button>
                             <button class="sim-toolbar-btn" onclick="saveTopology()">💾 Guardar</button>
+                            <button class="sim-toolbar-btn" onclick="exportTopologyJSON()" title="Descargar la topología (.json) para entregarla">⬇️ Exportar</button>
+                            <button class="sim-toolbar-btn" onclick="document.getElementById('simImportFile').click()" title="Abrir una topología .json">⬆️ Importar</button>
+                            <input type="file" id="simImportFile" accept=".json" hidden onchange="importTopologyJSON(this.files[0]); this.value=''">
                             <button class="sim-toolbar-btn" onclick="centerCanvas()">🎯 Centrar</button>
                             <button class="sim-toolbar-btn" onclick="simTogglePanel('left')" id="simToggleLeft" title="Ocultar/mostrar panel izquierdo">◀ Panel</button>
                             <button class="sim-toolbar-btn" onclick="simTogglePanel('right')" id="simToggleRight" title="Ocultar/mostrar panel derecho">Panel ▶</button>

@@ -354,6 +354,9 @@ function setSimMode(mode) {
 
 // ===== CONEXIONES =====
 
+// Any access point model (generic or Ubiquiti) behaves the same in the simulation.
+const isAP = t => t === 'ap' || t === 'ap_unifi';
+
 function createConnection(fromId, toId) {
     // Comprobar si ya existe
     const exists = simState.connections.some(c =>
@@ -375,8 +378,8 @@ function createConnection(fromId, toId) {
     if (fromType.wireless && toType.wireless) connType = 'wireless';
     else if (fromType.wireless || toType.wireless) {
         // Solo wireless si uno de los dos es smartphone/laptop+AP
-        if ((fromDev.type === 'ap' && (toDev.type === 'laptop' || toDev.type === 'smartphone')) ||
-            (toDev.type === 'ap' && (fromDev.type === 'laptop' || fromDev.type === 'smartphone'))) {
+        if ((isAP(fromDev.type) && (toDev.type === 'laptop' || toDev.type === 'smartphone')) ||
+            (isAP(toDev.type) && (fromDev.type === 'laptop' || fromDev.type === 'smartphone'))) {
             connType = 'wireless';
         }
     }
@@ -480,7 +483,7 @@ function renderConfigPanel(deviceId) {
                 <input type="text" class="sim-config-input" value="${devType.ports} puertos" readonly>
             </div>
         `;
-    } else if (device.type === 'ap') {
+    } else if (isAP(device.type)) {
         configHtml = `
             <div class="sim-config-group">
                 <label class="sim-config-label">SSID (nombre WiFi)</label>
@@ -1455,3 +1458,50 @@ function simApplyPanelState() {
     if (rb) rb.textContent = simPanelState.right ? 'Panel ▶' : 'Panel ◀';
     if (bb) bb.textContent = (!simPanelState.left && !simPanelState.right) ? '⛶ Restaurar' : '⛶ Max';
 }
+
+
+// ===== EXPORTAR / IMPORTAR (entregas de Matxura Simulator) =====
+
+function exportTopologyJSON() {
+    saveCanvasState();
+    const blob = new Blob([localStorage.getItem('redacademia_canvas')], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.download = 'topologia.json';
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    logToConsole('⬇️ Topología exportada (topologia.json)', 'success');
+}
+
+async function importTopologyJSON(file) {
+    if (!file) return;
+    try {
+        const raw = JSON.parse(await file.text());
+        if (!Array.isArray(raw.devices) || !Array.isArray(raw.connections)) throw new Error('formato');
+        // The file may come from someone else and names/IPs end up in innerHTML: keep only known, plain values.
+        const txt = v => String(v ?? '').replace(/[<>"'`&\\]/g, '').slice(0, 60);
+        const num = v => Number.isFinite(+v) ? +v : 0;
+        const okId = (v, pre) => new RegExp(`^${pre}-\\d+$`).test(v);
+        const devices = raw.devices.filter(d => okId(d.id, 'dev') && SIM_DEVICE_TYPES[d.type]).map(d => ({
+            id: d.id, type: d.type, name: txt(d.name), x: num(d.x), y: num(d.y),
+            config: Object.fromEntries(['ip', 'mask', 'gateway', 'dns', 'ssid', 'wifiPass', 'band', 'vlan'].map(k => [k, txt(d.config?.[k])])),
+            interfaces: Array.isArray(d.interfaces) ? d.interfaces.map(i => ({ id: txt(i.id), ip: txt(i.ip), mask: txt(i.mask) })) : null
+        }));
+        const ids = new Set(devices.map(d => d.id));
+        const connections = raw.connections.filter(c => okId(c.id, 'conn') && ids.has(c.from) && ids.has(c.to))
+            .map(c => ({ id: c.id, from: c.from, to: c.to, type: ['normal', 'wireless', 'crossover'].includes(c.type) ? c.type : 'normal' }));
+        const data = { devices, connections, deviceCounter: num(raw.deviceCounter), connCounter: num(raw.connCounter) };
+        localStorage.setItem('redacademia_canvas', JSON.stringify(data));
+        loadLastTopology();
+        logToConsole(`⬆️ Topología importada: ${data.devices.length} dispositivos`, 'success');
+    } catch (e) {
+        logToConsole('❌ El fichero no es una topología válida de IGORREDES', 'error');
+    }
+}
+
+// ?eszenatokia=<id> opens the simulator with that scenario (links from Matxura Simulator).
+document.addEventListener('DOMContentLoaded', () => {
+    const id = new URLSearchParams(location.search).get('eszenatokia');
+    if (!id || typeof SCENARIOS === 'undefined' || !SCENARIOS.some(s => s.id === id)) return;
+    showPage('simulator');
+    setTimeout(() => loadScenario(id), 300);
+});

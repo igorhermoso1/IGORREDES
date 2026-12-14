@@ -354,6 +354,14 @@ const SIM_DEVICE_TYPES = {
         defaultSSID: "MiWiFi",
         wireless: true
     },
+    ap_unifi: {
+        label: "Ubiquiti UniFi AP",
+        icon: "📶",
+        category: "Inalámbrico",
+        configurable: true,
+        defaultSSID: "UniFi",
+        wireless: true
+    },
     firewall: {
         label: "Firewall",
         icon: "🛡️",
