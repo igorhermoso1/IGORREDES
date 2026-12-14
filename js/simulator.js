@@ -1475,8 +1475,21 @@ function exportTopologyJSON() {
 async function importTopologyJSON(file) {
     if (!file) return;
     try {
-        const data = JSON.parse(await file.text());
-        if (!Array.isArray(data.devices) || !Array.isArray(data.connections)) throw new Error('formato');
+        const raw = JSON.parse(await file.text());
+        if (!Array.isArray(raw.devices) || !Array.isArray(raw.connections)) throw new Error('formato');
+        // The file may come from someone else and names/IPs end up in innerHTML: keep only known, plain values.
+        const txt = v => String(v ?? '').replace(/[<>"'`&\\]/g, '').slice(0, 60);
+        const num = v => Number.isFinite(+v) ? +v : 0;
+        const okId = (v, pre) => new RegExp(`^${pre}-\\d+$`).test(v);
+        const devices = raw.devices.filter(d => okId(d.id, 'dev') && SIM_DEVICE_TYPES[d.type]).map(d => ({
+            id: d.id, type: d.type, name: txt(d.name), x: num(d.x), y: num(d.y),
+            config: Object.fromEntries(['ip', 'mask', 'gateway', 'dns', 'ssid', 'wifiPass', 'band', 'vlan'].map(k => [k, txt(d.config?.[k])])),
+            interfaces: Array.isArray(d.interfaces) ? d.interfaces.map(i => ({ id: txt(i.id), ip: txt(i.ip), mask: txt(i.mask) })) : null
+        }));
+        const ids = new Set(devices.map(d => d.id));
+        const connections = raw.connections.filter(c => okId(c.id, 'conn') && ids.has(c.from) && ids.has(c.to))
+            .map(c => ({ id: c.id, from: c.from, to: c.to, type: ['normal', 'wireless', 'crossover'].includes(c.type) ? c.type : 'normal' }));
+        const data = { devices, connections, deviceCounter: num(raw.deviceCounter), connCounter: num(raw.connCounter) };
         localStorage.setItem('redacademia_canvas', JSON.stringify(data));
         loadLastTopology();
         logToConsole(`⬆️ Topología importada: ${data.devices.length} dispositivos`, 'success');
