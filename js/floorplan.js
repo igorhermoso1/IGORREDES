@@ -208,7 +208,7 @@ function fpSelectZoneColor(idx) {
 function fpRenderDevicesGrid() {
     const el = document.getElementById('fpDevicesGrid');
     if (!el || typeof SIM_DEVICE_TYPES === 'undefined') return;
-    const order = ['router', 'switch', 'ap', 'firewall', 'server', 'pc', 'laptop', 'smartphone', 'tablet', 'printer', 'camera', 'iot', 'nas', 'cloud', 'tv', 'iptv', 'patchpanel', 'hub'];
+    const order = ['router', 'switch', 'ap', 'ap_unifi', 'firewall', 'server', 'pc', 'laptop', 'smartphone', 'tablet', 'printer', 'camera', 'iot', 'nas', 'cloud', 'tv', 'iptv', 'patchpanel', 'hub'];
     el.innerHTML = order.map(type => {
         const d = SIM_DEVICE_TYPES[type];
         if (!d) return '';
